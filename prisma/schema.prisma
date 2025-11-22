@@ -1,9 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -13,10 +7,105 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
+enum UserRole {
+  ADMIN
+  PROVIDER
+  ASSISTANT
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model Client {
   id        String   @id @default(uuid())
   name      String
-  phone  String   @unique
+  phone     String   @unique
   birthDate DateTime
+
+  appointments Appointment[]
+
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("clients")
+}
+
+model User {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  password  String
+  role      UserRole
+
+  services        Service[]               @relation("ProviderServices")
+  appointments    Appointment[]           @relation("ProviderAppointments")
+  availabilities  ProviderAvailability[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Service {
+  id          String  @id @default(uuid())
+  name        String
+  durationMin Int
+  price       Decimal @db.Decimal(10, 2)
+
+  providerId  String
+  provider    User    @relation("ProviderServices", fields: [providerId], references: [id])
+
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("services")
+}
+
+model Appointment {
+  id          String  @id @default(uuid())
+
+  clientId    String
+  providerId  String
+  serviceId   String
+
+  date        DateTime
+  startTime   DateTime
+  endTime     DateTime
+
+  status      AppointmentStatus @default(PENDING)
+
+  client      Client  @relation(fields: [clientId], references: [id])
+  provider    User    @relation("ProviderAppointments", fields: [providerId], references: [id])
+  service     Service @relation(fields: [serviceId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([providerId, date])
+  @@index([clientId, date])
+
+  @@map("appointments")
+}
+
+model ProviderAvailability {
+  id         String  @id @default(uuid())
+  providerId String
+  dayOfWeek  Int     // 0-6 (domingo a sábado)
+  startTime  String  // "09:00"
+  endTime    String  // "18:00"
+
+  provider   User    @relation(fields: [providerId], references: [id])
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([providerId, dayOfWeek])
+
+  @@map("provider_availabilitys")
 }
